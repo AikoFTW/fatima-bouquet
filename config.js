@@ -6,10 +6,8 @@ module.exports = {
   port: Number(env.PORT) || 3334,
   host: env.HOST || '0.0.0.0',
   gift: {
-    name: 'فاطنة',
-    // The middle of the rose, the stem and the leaves are written with these.
-    words: ['حبيبتي', 'كنبغيك', 'أحبك', 'روحي', 'قلبي', 'حياتي', 'عمري', 'نور عيني', 'قمري', 'وردتي', 'أميرتي', 'ملكتي', 'جميلتي', 'غزالتي', 'حنونة', 'زوينة', 'الغالية', 'توحشتك'],
-    // Each outer petal is written with one of these. There are 17; adding or removing one adds or removes a petal.
+    name: 'فاطنة',          // the whole rose is written with this
+    // One sentence inside each petal: she picks it and reads. There are 17; adding or removing one adds or removes a petal.
     petals: [
       'أنت أجمل حاجة فحياتي',
       'ضحكتك كتنور نهاري',

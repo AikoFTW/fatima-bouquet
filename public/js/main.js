@@ -10,8 +10,8 @@
   }
   await document.fonts.load('700 80px Amiri', gift.name).catch(() => {});
 
-  // ---------- every word once, in one picture ----------
-  const love = [gift.name, ...gift.words], words = [...new Set([...love, ...gift.petals.flatMap(s => s.split(' '))]), '•']; words.heart = love.length;
+  // ---------- her name, drawn once and used everywhere ----------
+  const words = [gift.name, '•'];
   const atlas = document.createElement('canvas'), ROW = 128; atlas.width = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE)); atlas.height = 2048;
   const x = atlas.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, atlas.width, atlas.height); x.fillStyle = '#fff'; x.textAlign = 'center';
   let cx = 8, cy = 8;
@@ -23,12 +23,14 @@
     const o = { uv: [cx / atlas.width, cy / atlas.height, (cx + wide) / atlas.width, (cy + ROW) / atlas.height], aspect: wide / ROW }; cx += wide + 12; return o;
   });
   const rose = Rose.build(gift.petals, words, info.map(i => i.aspect), 1), N = rose.words.length;
+  // The opening is a storm of her name: extra copies fly in with the rest and melt into the rose as they land.
+  const STORM = 18000, extra = Array.from({ length: Math.max(0, STORM - N) }, (_, i) => rose.words[i * 7 % N]).filter(w => w.kind !== Rose.KIND.dust), ALL = N + extra.length;
 
   // ---------- drawing: all movement happens on the graphics chip ----------
   const vert = `#version 300 es
 precision highp float;
 layout(location=0) in vec2 corner; layout(location=1) in vec3 aBud; layout(location=2) in vec3 aOpen; layout(location=3) in vec3 aU; layout(location=4) in vec3 aN;
-layout(location=5) in vec4 aUV; layout(location=6) in vec4 aLook; layout(location=7) in vec4 aMore; layout(location=8) in vec4 aFlat;  // kind tone v rim | group delay random - | x y w h
+layout(location=5) in vec4 aUV; layout(location=6) in vec4 aLook; layout(location=7) in vec4 aMore; layout(location=8) in vec4 aFlat;  // kind tone v rim | group delay random extra | x y w h
 uniform mat4 uProj, uView; uniform float uTime, uForm, uBloom, uDim, uDist, uBig, uLift; uniform vec2 uHalf; uniform vec2 uGroup[${rose.groups}];   // picked, let go
 out vec2 vUV; out vec3 vCol;
 void main() {
@@ -40,6 +42,7 @@ void main() {
   vec3 p = (uView * vec4(w, 1.)).xyz, u = mat3(uView) * aU, n = mat3(uView) * aN;
   // arriving: words stream in from the sides
   float f = smoothstep(r * .55, r * .55 + .45, uForm), e = 1. - f; e = e * e * e;
+  size *= 1. - aMore.w * smoothstep(.45, .97, f);
   p += vec3((r2 - .5) * 2. * (1.2 + 2.6 * uHalf.x), (r3 - .5) * 2.6 * uHalf.y, (r - .5) * 6.) * e;
   u = normalize(mix(vec3(1., 0., 0.), u, 1. - e * .999)); n = normalize(mix(vec3(0., 0., 1.), n, 1. - e * .999));
   // picked: the petal leaves the flower and lies flat in front of her
@@ -74,8 +77,8 @@ void main() { float a = clamp(texture(uAtlas, vUV, -.8).r * 1.7, 0., 1.); if (a 
   gl.useProgram(P); const loc = {}, U = n => loc[n] ??= gl.getUniformLocation(P, n);
   const buffer = d => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); };
   buffer(new Float32Array([-.5, -.5, .5, -.5, -.5, .5, .5, .5])); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  const S = 28, D = new Float32Array(N * S);
-  rose.words.forEach((w, i) => D.set([...w.a, ...w.b, ...w.u, ...w.n, ...info[w.id].uv, w.kind, w.tone, w.v, w.rim, w.group, w.delay, Math.random(), 0, ...w.flat, w.h * info[w.id].aspect, w.h], i * S));
+  const S = 28, D = new Float32Array(ALL * S);
+  [...rose.words, ...extra].forEach((w, i) => D.set([...w.a, ...w.b, ...w.u, ...w.n, ...info[w.id].uv, w.kind, w.tone, w.v, w.rim, w.group, w.delay, Math.random(), i < N ? 0 : 1, ...w.flat, w.h * info[w.id].aspect, w.h], i * S));
   buffer(D); let off = 0; [3, 3, 3, 3, 4, 4, 4, 4].forEach((n, i) => { gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, n, gl.FLOAT, false, S * 4, off); gl.vertexAttribDivisor(i + 1, 1); off += n * 4; });
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, atlas); gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
@@ -100,7 +103,7 @@ void main() { float a = clamp(texture(uAtlas, vUV, -.8).r * 1.7, 0., 1.); if (a 
     gl.uniformMatrix4fv(U('uProj'), false, proj); gl.uniformMatrix4fv(U('uView'), false, view); gl.uniform2fv(U('uGroup'), group); gl.uniform2f(U('uHalf'), ...half);
     const near = half.map(h => h * .55);
     for (const [k, v] of Object.entries({ uTime: calm ? 0 : clock, uForm: s.form, uBloom: s.bloom, uDim: s.dim, uDist: dist, uBig: Math.min(near[0] * 1.02, near[1] * .66), uLift: 0 })) gl.uniform1f(U(k), v);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, N);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, s.form < 1 ? ALL : N);
   }
 
   // ---------- the rose arrives and opens ----------
@@ -109,11 +112,11 @@ void main() { float a = clamp(texture(uAtlas, vUV, -.8).r * 1.7, 0., 1.); if (a 
   function start() {
     group.fill(0); left = gift.petals.map((_, i) => FIRST + i); picked = 0; busy = true; ready = false;
     return gsap.timeline().set(s, { form: 0, bloom: 0, dim: 1 })
-      .to(s, { form: 1, duration: 5.2 * T, ease: 'power1.inOut' }, 0)
-      .to(s, { bloom: 1, duration: 6.2 * T, ease: 'sine.inOut' }, 3.6 * T)
+      .to(s, { form: 1, duration: 4.6 * T, ease: 'power1.inOut' }, 0)
+      .to(s, { bloom: 1, duration: 4 * T, ease: 'sine.inOut' }, 3.4 * T)
       .add(() => { busy = false; ready = true; say('المسي ورقة باش تقرايها'); });
   }
-  const intro = start();
+  let intro = start();
   gsap.from('h1', { opacity: 0, duration: 2 });
 
   // ---------- picking ----------
@@ -149,7 +152,7 @@ void main() { float a = clamp(texture(uAtlas, vUV, -.8).r * 1.7, 0., 1.); if (a 
     if (!last) tl.to(state[g], { o: 1, duration: 1.7 * T, ease: 'power1.in', onUpdate: sync(g) }, 0);
     else tl.fromTo('#again', { autoAlpha: 0 }, { autoAlpha: 1, duration: .6 });
   }
-  $('again').addEventListener('click', () => { gsap.to('#again', { autoAlpha: 0, duration: .3 }); start(); });
+  $('again').addEventListener('click', () => { gsap.to('#again', { autoAlpha: 0, duration: .3 }); intro = start(); });
 
   // drag turns the rose, a tap picks
   const fingers = new Map(); let moved = 0, pinch = 0;
@@ -164,7 +167,9 @@ void main() { float a = clamp(texture(uAtlas, vUV, -.8).r * 1.7, 0., 1.); if (a 
   const zoom = k => { if (ready && !busy) s.zoom = Math.min(3.2, Math.max(1, s.zoom * k)); };
   canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0015)); }, { passive: false });
   const lift = e => {
-    if (!fingers.delete(e.pointerId) || e.type !== 'pointerup' || moved > 9 || busy) return;
+    if (!fingers.delete(e.pointerId) || e.type !== 'pointerup' || moved > 9) return;
+    if (!ready && intro.isActive()) { intro.timeScale(6); return; }          // an eager tap opens the rose right away
+    if (busy) return;
     if (reading !== null) return letGo();
     const g = under(e.clientX, e.clientY); if (g !== null) pick(g);
   };

@@ -1,6 +1,6 @@
 # A rose for Fatna
 
-A rose made only of small Arabic words, glowing on black. The words stream in, form a bud, and the bud opens. Each outer petal is written with one sentence: tap it, it leaves the rose, and she reads it. After the last petal there is a message in the heart of the rose.
+A rose made only of her name, فاطنة, glowing on black. The names stream in, form a bud, and the bud opens. Each petal holds one sentence: she taps it, it leaves the rose, and she reads it. After the last petal there is a message in the heart of the rose.
 
 ![Preview](public/img/preview.jpg)
 
@@ -15,13 +15,13 @@ npm start               # http://localhost:3334
 
 ## Change the words
 
-Everything is in `config.js`: her name, the sentence on each petal, the message in the heart, and the words in the middle of the rose.
+Everything is in `config.js`: her name, the sentence in each petal, and the message in the heart.
 
 ## How it's put together
 
 - `server.js`: Express. Every script and style gets a fingerprint in its address, so a phone never mixes an old file with a new page
 - `views/`: EJS templates
-- `public/js/rose.js`: the shape of the rose, and the words laid along each petal
+- `public/js/rose.js`: the shape of the rose, and her name laid along each petal
 - `public/js/main.js`: drawing (WebGL 2), picking, and the [GSAP](https://gsap.com) animations
 
 No database. `PORT` (3334) and `HOST` can be set in the environment. Font: Amiri (SIL Open Font License, `public/fonts/OFL-Amiri.txt`).

@@ -7,7 +7,7 @@ body{overflow:hidden;background:#000;color:#ffe9ec;font:700 21px/1.6 Amiri,"Noto
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
 h1,#hint,#read{position:fixed;inset-inline:0;text-align:center;pointer-events:none}
 h1{top:max(16px,env(safe-area-inset-top));font-size:clamp(36px,5vw,50px);line-height:1.4}
-#hint{bottom:max(26px,env(safe-area-inset-bottom));font-size:22px;opacity:0;text-shadow:0 0 14px #000,0 0 6px #000}
+#hint{bottom:max(26px,env(safe-area-inset-bottom));font-size:25px;opacity:0;color:#fff;text-shadow:0 0 14px #000,0 0 6px #000}
 #read{top:50%;transform:translateY(-50%);display:grid;justify-items:center;gap:10px;padding-inline:15vw;visibility:hidden}
 #text{max-width:13em;white-space:pre-line;font-size:clamp(33px,9vw,50px);line-height:1.6;color:#fff;text-wrap:balance;text-shadow:0 0 22px #000,0 0 12px #000,0 0 5px #000}
 #from{font-size:28px;color:#ff9db0;text-shadow:0 0 12px #000}#from:empty{display:none}
