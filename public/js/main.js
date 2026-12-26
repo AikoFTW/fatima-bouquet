@@ -19,8 +19,11 @@
   ax.textBaseline = 'middle'; ax.textAlign = 'center';
   let cx = 8, cy = 8;
   const info = words.map(w => {
-    ax.font = `700 76px ${FONT}`;
-    const m = ax.measureText(w), width = Math.min(Math.ceil(m.width) + 16, SIZE - 16);
+    ax.font = `700 100px ${FONT}`;
+    let m = ax.measureText(w);
+    const px = Math.min(100, 104 * 100 / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent));   // fill the row
+    ax.font = `700 ${px}px ${FONT}`; m = ax.measureText(w);
+    const width = Math.min(Math.ceil(m.width) + 16, SIZE - 16);
     if (cx + width > SIZE - 8) { cx = 8; cy += ROW + 12; }
     // Centre the ink, so Latin and Arabic sit on the same line.
     const mid = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
@@ -186,7 +189,7 @@
   let clock = 0, form = calm ? 1 : 0, P = calm ? 1 : 0, goal = 1, wait = calm ? 0 : 3.6;
   toggle.addEventListener('click', () => {
     goal = wait > 0 || goal ? 0 : 1; if (wait > 0) goal = 1;
-    wait = 0; zoomTo = 1; toggle.textContent = goal ? 'Show the name' : 'Show the roses';
+    wait = 0; zoomTo = 1; toggle.textContent = goal ? 'وريني سميتي' : 'وريني الورد';
     if (calm) P = goal;
   });
 

@@ -10,10 +10,10 @@ module.exports = {
   bouquet: {
     name: text(env.NAME, 'Fatna', 24) || 'Fatna',
     nameAlt: text(env.NAME_ALT, 'فاطنة', 24),
-    from: text(env.FROM, 'Adam', 40),
-    message: text(env.MESSAGE, 'My heart stayed in Morocco with you. Look closely, every petal is you.', 160),
-    words: text(env.WORDS, 'حبيبتي,كنبغيك,توحشتك,قلبي معاك,my love,habibti,I miss you,Morocco,my heart stayed with you,until I see you again', 600)
-      .split(',').map(w => w.trim().slice(0, 40)).filter(Boolean).slice(0, 20),
+    from: text(env.FROM, 'آدم', 40),
+    message: text(env.MESSAGE, 'قلبي بقى معاك فالمغرب. قربي وشوفي، كل وردة فيها حبي ليك.', 160),
+    words: text(env.WORDS, 'حبيبتي,كنبغيك,أحبك,روحي,قلبي,حياتي,عمري,نور عيني,قمري,وردتي,أميرتي,ملكتي,جميلتي,غزالتي,عسل,حنونة,زوينة,الغالية,ابتسامتك,ضحكتك الحلوة,أجمل عيون,أحلى زوجة,أنت سعادتي,توحشتك,قلبي معاك,معك دائما', 1200)
+      .split(',').map(w => w.trim().slice(0, 40)).filter(Boolean).slice(0, 40),
     color: COLORS.includes(env.COLOR) ? env.COLOR : 'red'
   },
   colors: COLORS

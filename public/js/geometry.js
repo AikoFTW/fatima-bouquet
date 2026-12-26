@@ -46,7 +46,8 @@ const Geometry = (() => {
     function word(id, a, b, u, n, h, mat, ao, tone, delay) {
       W.push({ id, a, b, u, n, h, mat, ao, tone, delay });
     }
-    const pick = () => rnd() < 0.72 ? (rnd() < 0.68 ? 0 : min(1, words.length - 1)) : (rnd() * words.length) | 0;
+    const pick = () => rnd() < 0.24 || words.length < 3 ? 1 : 2 + (rnd() * (words.length - 2)) | 0;   // 1 is her name
+    const small = () => { const id = pick(); return wordInfo[id].aspect <= wordInfo[1].aspect * 1.2 ? id : 1; };
 
     function tessellate(fa, fb, nu, nv, mat, delay, tone, aoOf) {
       const base = M.length, e = 1e-3;
@@ -72,7 +73,7 @@ const Geometry = (() => {
         for (let k = 0; k < 200; k++) {
           const ds = len(sub(fb(s + e, mid), fb(s, mid))) / e || 1;
           let id = pick(), w = size * wordInfo[id].aspect / ds;
-          if (s + w > 1.0) { id = 0; w = size * wordInfo[0].aspect / ds; }   // no room for a phrase: use her name
+          if (s + w > 1.0) { id = 1; w = size * wordInfo[1].aspect / ds; }   // no room for a phrase: use her name
           if (s + w > 1.0) break;
           const c = s + w / 2, b = fb(c, mid);
           const u = norm(sub(fb(c + e, mid), fb(c - e, mid)));
@@ -136,7 +137,7 @@ const Geometry = (() => {
       for (let k = 0; k < 13; k++) {
         const y = 1 - (k + 0.5) / 13 * 2, q = Math.sqrt(1 - y * y), t = k * 2.4;
         const n = [cos(t) * q, y, sin(t) * q], u = norm(cross([0, 1, 0.01], n));
-        word(pick(), mul(c, 0.6), add(c, mul(n, r)), u, n, 0.027, MAT.filler, 1, rnd(), delay);
+        word(small(), mul(c, 0.6), add(c, mul(n, r)), u, n, 0.027, MAT.filler, 1, rnd(), delay);
       }
     }
 
