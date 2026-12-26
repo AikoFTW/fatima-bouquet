@@ -9,7 +9,7 @@ h1,#hint,#read{position:fixed;inset-inline:0;text-align:center;pointer-events:no
 h1{top:max(16px,env(safe-area-inset-top));font-size:clamp(36px,5vw,50px);line-height:1.4}
 #hint{bottom:max(26px,env(safe-area-inset-bottom));font-size:22px;opacity:0;text-shadow:0 0 14px #000,0 0 6px #000}
 #read{top:50%;transform:translateY(-50%);display:grid;justify-items:center;gap:10px;padding-inline:15vw;visibility:hidden}
-#text{max-width:13em;font-size:clamp(33px,9vw,50px);line-height:1.6;color:#fff;text-wrap:balance;text-shadow:0 0 22px #000,0 0 12px #000,0 0 5px #000}
+#text{max-width:13em;white-space:pre-line;font-size:clamp(33px,9vw,50px);line-height:1.6;color:#fff;text-wrap:balance;text-shadow:0 0 22px #000,0 0 12px #000,0 0 5px #000}
 #from{font-size:28px;color:#ff9db0;text-shadow:0 0 12px #000}#from:empty{display:none}
 #again{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);min-height:52px;padding:4px 30px;border:0;border-radius:26px;background:#ffe9ec;color:#5b0a1e;font:inherit;font-size:20px;cursor:pointer;visibility:hidden}
 button:focus-visible{outline:3px solid #ff7f9b;outline-offset:3px}
