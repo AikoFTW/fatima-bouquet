@@ -9,9 +9,9 @@ const server = app.listen(0, '127.0.0.1', async () => {
     const html = await page.text();
     assert.strictEqual(page.status, 200);
     assert(!html.includes('A</script>'), 'the name is escaped');
-    const data = JSON.parse(html.match(/id="bouquet">(.*?)<\/script>/s)[1]);
+    const data = JSON.parse(html.match(/id="gift">(.*?)<\/script>/s)[1]);
     assert.strictEqual(data.name, 'A</script><b>');
-    for (const f of ['css/style.css', 'js/main.js', 'js/geometry.js', 'js/shaders.js', 'fonts/aref-ruqaa-latin-700-normal.woff2', 'img/preview.jpg'])
+    for (const f of ['css/style.css', 'js/main.js', 'js/geometry.js', 'js/shaders.js', 'vendor/gsap.min.js', 'fonts/el-messiri-arabic-700-normal.woff2', 'img/preview.jpg'])
       assert.strictEqual((await fetch(`${base}/${f}`)).status, 200, f);
     assert.strictEqual((await fetch(base + '/health')).status, 200);
     assert.strictEqual((await fetch(base + '/nope')).status, 404);

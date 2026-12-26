@@ -1,19 +1,18 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<title>ورد إلى <%= b.nameAlt || b.name %></title>
+<title>هدية إلى <%= g.name %></title>
 <%- include('partials/head') %>
-<meta property="og:title" content="ورد إلى <%= b.nameAlt || b.name %>">
-<meta property="og:description" content="<%= b.message %>">
+<meta property="og:title" content="هدية إلى <%= g.name %>">
+<meta property="og:description" content="افتحي هديتك">
 <meta property="og:image" content="<%= origin %>/img/preview.jpg">
 </head>
-<body data-color="<%= b.color %>">
-<canvas id="scene" role="img" aria-label="A bouquet of roses. Every petal is made of the name <%= b.name %>."></canvas>
-<header>
-  <h1>إلى <%= b.nameAlt || b.name %></h1>
-</header>
-<%- include('partials/controls') %>
-<script type="application/json" id="bouquet"><%- json(b) %></script>
+<body>
+<canvas id="scene" role="img" aria-label="هدية فيها باقة ورد إلى <%= g.name %>"></canvas>
+<h1 id="title">إلى <%= g.name %></h1>
+<%- include('partials/card') %>
+<script type="application/json" id="gift"><%- json(g) %></script>
+<script src="/vendor/gsap.min.js"></script>
 <script src="/js/geometry.js"></script>
 <script src="/js/shaders.js"></script>
 <script src="/js/main.js"></script>

@@ -1,0 +1,11 @@
+<footer id="foot">
+  <button type="button" id="open">افتحي هديتك</button>
+  <section id="card" aria-live="polite">
+    <div id="words">
+      <p id="line"><%= g.message %></p>
+      <p id="sign"><% if (g.from) { %>بكل حبي، <%= g.from %><% } %></p>
+    </div>
+    <button type="button" id="back" tabindex="-1">الباقة كاملة</button>
+  </section>
+  <p id="hint">المسي أي وردة، كل وحدة فيها كلام ليك</p>
+</footer>
