@@ -1,0 +1,9 @@
+<footer>
+  <p id="message"><%= b.message %><% if (b.from) { %><span>Love, <%= b.from %></span><% } %></p>
+  <div class="bar">
+    <div class="swatches" role="group" aria-label="Rose colour">
+      <% colors.forEach(c => { %><button type="button" class="swatch <%= c %>" data-set="<%= c %>" aria-label="<%= c %> roses" aria-pressed="<%= c === b.color %>"></button><% }) %>
+    </div>
+    <button type="button" id="toggle">Show the name</button>
+  </div>
+</footer>
