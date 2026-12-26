@@ -1,306 +1,187 @@
 'use strict';
 (async () => {
   const $ = id => document.getElementById(id);
-  const gift = JSON.parse($('gift').textContent), canvas = $('scene');
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
-  if (!gl) {                                   // very old phone: skip to the card
-    $('open').remove(); $('card').style.visibility = 'visible'; return;
+  const gift = JSON.parse($('data').textContent), canvas = $('scene'), hint = $('hint');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, T = calm ? .01 : 1;
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+  if (!gl) {                                       // very old phone: the sentences still work, one tap at a time
+    let i = 0; const all = [...gift.petals, gift.last]; $('read').style.visibility = 'visible'; $('text').textContent = all[0];
+    addEventListener('click', () => { $('text').textContent = all[++i % all.length]; }); return;
   }
-  const FONT = 'Messiri, Tahoma, sans-serif';
-  await Promise.all([document.fonts.load('700 80px Messiri', gift.name), document.fonts.load('700 80px Ruqaa', gift.name)]).catch(() => {});
+  await document.fonts.load('700 80px Amiri', gift.name).catch(() => {});
 
-  // ---------- word atlas ----------
-  const words = [gift.name, ...gift.words];
-  const atlas = document.createElement('canvas'); atlas.width = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE)); atlas.height = 2048;
-  const ax = atlas.getContext('2d'), ROW = 150;
-  ax.fillStyle = '#000'; ax.fillRect(0, 0, atlas.width, atlas.height); ax.fillStyle = '#fff'; ax.textBaseline = 'alphabetic'; ax.textAlign = 'center';
-  let cx = 12, cy = 12;
+  // ---------- every word once, in one picture ----------
+  const love = [gift.name, ...gift.words], words = [...new Set([...love, ...gift.petals.flatMap(s => s.split(' '))]), '•']; words.heart = love.length;
+  const atlas = document.createElement('canvas'), ROW = 128; atlas.width = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE)); atlas.height = 2048;
+  const x = atlas.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, atlas.width, atlas.height); x.fillStyle = '#fff'; x.textAlign = 'center';
+  let cx = 8, cy = 8;
   const info = words.map(w => {
-    ax.font = `700 100px ${FONT}`;
-    let m = ax.measureText(w);
-    const px = Math.min(122, 134 * 100 / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent));
-    ax.font = `700 ${px}px ${FONT}`; m = ax.measureText(w);
-    const width = Math.min(Math.ceil(m.width) + 24, atlas.width - 24);
-    if (cx + width > atlas.width - 12) { cx = 12; cy += ROW + 16; }
-    ax.fillText(w, cx + width / 2, cy + ROW / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2, width);
-    const r = { uv: [cx / atlas.width, cy / atlas.height, (cx + width) / atlas.width, (cy + ROW) / atlas.height], aspect: width / ROW };
-    cx += width + 16; return r;
+    x.font = '700 92px Amiri, serif'; let m = x.measureText(w);
+    x.font = `700 ${Math.min(104, 92 * 114 / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent))}px Amiri, serif`; m = x.measureText(w);
+    const wide = Math.ceil(m.width) + 14; if (cx + wide > atlas.width - 8) { cx = 8; cy += ROW + 12; }
+    x.fillText(w, cx + wide / 2, cy + ROW / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+    const o = { uv: [cx / atlas.width, cy / atlas.height, (cx + wide) / atlas.width, (cy + ROW) / atlas.height], aspect: wide / ROW }; cx += wide + 12; return o;
   });
+  const rose = Rose.build(gift.petals, words, info.map(i => i.aspect), 1), N = rose.words.length;
 
-  // ---------- where each word sits when they spell her name ----------
-  const NAME_H = 0.036;
-  function namePoints(count) {
-    const c = document.createElement('canvas'); c.width = 900; c.height = 700;
-    const x = c.getContext('2d', { willReadFrequently: true });
-    x.textAlign = 'center'; x.font = `700 100px ${FONT}`;
-    let m = x.measureText(gift.name);
-    const size = 100 * Math.min(860 / m.width, 620 / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent));
-    x.font = `700 ${size}px ${FONT}`; m = x.measureText(gift.name);
-    x.fillText(gift.name, 450, 350 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
-    const d = x.getImageData(0, 0, 900, 700).data, ink = (X, y) => d[((y | 0) * 900 + X) * 4 + 3] > 128;
-    const spots = [], h = NAME_H * 450;
-    for (let y = h / 2; y < 700; y += h * 0.52) for (let X = 0; X < 900; X++) {
-      if (!ink(X, y)) continue;
-      let end = X; while (end < 900 && ink(end, y)) end++;
-      const n = Math.max(1, Math.round((end - X) / (h * info[0].aspect * 0.5)));
-      for (let i = 0; i < n; i++) spots.push([X + (i + 0.5) / n * (end - X), y]);
-      X = end;
-    }
-    for (let i = spots.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [spots[i], spots[j]] = [spots[j], spots[i]]; }
-    return Array.from({ length: count }, (_, i) => { const s = spots[i % (spots.length || 1)] || [450, 350]; return [(s[0] - 450) / 450, (350 - s[1]) / 450, i < spots.length ? NAME_H : 0]; });
-  }
-
-  // ---------- GPU setup ----------
-  const program = (vs, fs) => {
-    const p = gl.createProgram();
-    for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
-      const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); gl.attachShader(p, sh);
-      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(sh));
-    }
-    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
-    const loc = {}, u = n => loc[n] ??= gl.getUniformLocation(p, n);
-    return { use: () => gl.useProgram(p), f: (n, ...v) => gl['uniform' + v.length + 'f'](u(n), ...v), m: (n, v) => gl.uniformMatrix4fv(u(n), false, v) };
-  };
-  const buffer = (data, target = gl.ARRAY_BUFFER) => { gl.bindBuffer(target, gl.createBuffer()); gl.bufferData(target, data, gl.STATIC_DRAW); };
-  const layout = (sizes, first, divisor) => {
-    const stride = sizes.reduce((a, b) => a + b) * 4; let off = 0;
-    sizes.forEach((n, i) => { gl.enableVertexAttribArray(first + i); gl.vertexAttribPointer(first + i, n, gl.FLOAT, false, stride, off); gl.vertexAttribDivisor(first + i, divisor); off += n * 4; });
-  };
-  const pack = (list, size, write) => { const out = new Float32Array(list.length * size); list.forEach((x, i) => out.set(write(x, i), i * size)); return out; };
-  const vao = fn => { const v = gl.createVertexArray(); gl.bindVertexArray(v); fn(); gl.bindVertexArray(null); return v; };
-  const quad = () => { buffer(new Float32Array([-.5, -.5, .5, -.5, -.5, .5, .5, .5])); layout([2], 0, 0); };
-  const meshOf = ({ mesh, index }) => ({ count: index.length, vao: vao(() => {
-    buffer(pack(mesh, 15, m => [...m.a, ...m.b, ...m.n, m.mat, m.ao, m.tone, m.delay, m.s, m.v])); layout([3, 3, 3, 4, 2], 0, 0);
-    buffer(new Uint32Array(index), gl.ELEMENT_ARRAY_BUFFER);
-  }) });
-
-  const S = Shaders, meshP = program(S.meshVert, S.meshFrag), wordP = program(S.wordVert, S.wordFrag), lightP = program(S.lightVert, S.lightFrag), spotP = program(S.spotVert, S.spotFrag);
-  const g = Geometry.build(words, info), B = Geometry.box(), bouquet = meshOf(g);
-  const part = Object.fromEntries(Object.entries(B.parts).map(([k, v]) => [k, meshOf(v)]));
-
-  const fits = w => info[w.id].aspect <= info[0].aspect * 1.25;     // short words spell the name
-  const slots = namePoints(g.words.filter(fits).length); let slot = 0;
-  const wordVAO = vao(() => {
-    quad();
-    buffer(pack(g.words, 26, w => {
-      const at = fits(w) ? slots[slot++] : [slots[slot % slots.length][0], slots[slot % slots.length][1], 0];
-      return [...w.a, ...w.b, ...w.u, ...w.n, ...info[w.id].uv, w.mat, w.ao, w.tone, w.delay, ...at, Math.random(), w.h * info[w.id].aspect, w.h];
-    })); layout([3, 3, 3, 3, 4, 4, 4, 2], 1, 1);
-  });
-  const quadVAO = vao(quad), BOKEH = 26, SPARKS = 70;
-  const lightVAO = vao(() => {
-    quad();
-    buffer(pack(Array.from({ length: BOKEH + SPARKS }), 8, (_, i) => [Math.random(), Math.random(), 0, Math.random(), ...(i % 3 ? [1, .66, .34] : [1, .36, .36]), i < BOKEH ? 1 : 0]));
-    layout([4, 4], 1, 1);
-  });
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, atlas); gl.generateMipmap(gl.TEXTURE_2D);
+  // ---------- drawing: all movement happens on the graphics chip ----------
+  const vert = `#version 300 es
+precision highp float;
+layout(location=0) in vec2 corner; layout(location=1) in vec3 aBud; layout(location=2) in vec3 aOpen; layout(location=3) in vec3 aU; layout(location=4) in vec3 aN;
+layout(location=5) in vec4 aUV; layout(location=6) in vec4 aLook; layout(location=7) in vec4 aMore; layout(location=8) in vec4 aFlat;  // kind tone v rim | group delay random - | x y w h
+uniform mat4 uProj, uView; uniform float uTime, uForm, uBloom, uDim, uDist, uBig, uLift; uniform vec2 uHalf; uniform vec2 uGroup[${rose.groups}];   // picked, let go
+out vec2 vUV; out vec3 vCol;
+void main() {
+  float kind = aLook.x, tone = aLook.y, r = aMore.z, r2 = fract(r * 71.7), r3 = fract(r * 233.3); vec2 g = uGroup[int(aMore.x + .5)]; vec2 size = aFlat.zw;
+  float b = smoothstep(aMore.y, aMore.y + .55, uBloom);
+  vec3 w = mix(aBud, aOpen, b); float mid = b * (1. - b) * 4.;
+  w.xz *= 1. + mid * .10 * aLook.z; w.y += mid * .10 * aLook.z;                         // petals swing out in an arc
+  w += vec3(sin(uTime * .8 + w.y * 1.7), 0., cos(uTime * .7 + w.y * 1.5)) * .014 * (w.y + 2.);
+  vec3 p = (uView * vec4(w, 1.)).xyz, u = mat3(uView) * aU, n = mat3(uView) * aN;
+  // arriving: words stream in from the sides
+  float f = smoothstep(r * .55, r * .55 + .45, uForm), e = 1. - f; e = e * e * e;
+  p += vec3((r2 - .5) * 2. * (1.2 + 2.6 * uHalf.x), (r3 - .5) * 2.6 * uHalf.y, (r - .5) * 6.) * e;
+  u = normalize(mix(vec3(1., 0., 0.), u, 1. - e * .999)); n = normalize(mix(vec3(0., 0., 1.), n, 1. - e * .999));
+  // picked: the petal leaves the flower and lies flat in front of her
+  float k = smoothstep(r2 * .25, .75 + r2 * .25, g.x);
+  vec3 q = vec3(aFlat.xy * uBig + vec2(0., uLift), -uDist * .55); q.xy += vec2(sin(uTime * .9 + aFlat.y * 2.), cos(uTime * .8 + aFlat.x * 2.)) * .012 * uBig;
+  p = mix(p, q, k) + vec3(sin(r * 40.), cos(r * 53.), r3) * sin(3.14159 * k) * .16;
+  if (k > 0.) { u = normalize(mix(u, vec3(1., 0., 0.), k) + 1e-4); n = normalize(mix(n, vec3(0., 0., 1.), k) + 1e-4); size *= mix(1., uBig * .95, k); }
+  // let go: it falls apart into words
+  float o = smoothstep(r * .4, r * .4 + .6, g.y); p += vec3((r2 - .5) * 1.6 + sin(o * 5. + r * 9.) * .25, -2.2 * uHalf.y * o * (.5 + r3) , (r3 - .5)) * o;
+  if (kind > 1.5) { p = vec3(aOpen.xy * vec2(uHalf.x * .24, uHalf.y * .24), -uDist) + vec3(sin(uTime * .1 + r * 9.), cos(uTime * .13 + r * 7.), 0.) * .2; u = vec3(1., 0., 0.); n = vec3(0., 0., 1.); }
+  if (dot(n, p) > 0.) { n = -n; u = -u; }
+  vec3 v = normalize(cross(n, u)); if (v.y < -.05) { v = -v; u = -u; }
+  float face = abs(dot(n, normalize(p))), key = dot(n, normalize(vec3(-.45, .75, .55))) * .5 + .5, deep = smoothstep(.1, .85, aLook.z);
+  vec3 c;
+  if (kind < .5) {                       // rose: deep in the throat, pale at the lips
+    c = mix(vec3(.26, .01, .05), vec3(.84, .10, .24), deep); c = mix(c, vec3(1., .42, .52), clamp(key * key * .75 * deep + (tone - .5) * .35, 0., 1.));
+    c = mix(c, vec3(1., .78, .80), clamp(aLook.w * 1.1, 0., 1.)) * (.42 + .75 * key);
+    c *= mix(.45, 1., smoothstep(uDist + 1.5, uDist - .9, -p.z));                       // the far side sinks into the dark
+  } else if (kind < 1.5) c = mix(vec3(.02, .17, .10), vec3(.16, .60, .38), tone * .8 * key + .1) * (.5 + .7 * key) + vec3(.55, .9, .7) * aLook.w * .6;
+  else c = vec3(.8, .7, .72) * (.15 + .5 * r2) * (.6 + .4 * sin(uTime * (.6 + r) + r * 40.)) * smoothstep(0., .5, uForm);
+  c = mix(c * uDim, mix(vec3(.80, .12, .25), vec3(1., .50, .58), tone * .6 + aLook.w * .6) * mix(.20, .95, smoothstep(.35, 1.05, length(aFlat.xy * vec2(1.05, .8)))), k) * smoothstep(0., .12, uForm) * (1. - o);
+  vCol = c; vUV = mix(aUV.xy, aUV.zw, vec2(corner.x + .5, .5 - corner.y));
+  gl_Position = uProj * vec4(p + u * corner.x * size.x + v * corner.y * size.y, 1.);
+  if (o >= 1.) gl_Position = vec4(2., 2., 2., 1.);
+}`;
+  const frag = `#version 300 es
+precision mediump float; uniform sampler2D uAtlas; in vec2 vUV; in vec3 vCol; out vec4 o;
+void main() { float a = clamp(texture(uAtlas, vUV, -.8).r * 1.7, 0., 1.); if (a < .16) discard; o = vec4(vCol, a); }`;
+  const P = gl.createProgram();
+  for (const [t, src] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]]) { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); gl.attachShader(P, s); }
+  gl.linkProgram(P); if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(P));
+  gl.useProgram(P); const loc = {}, U = n => loc[n] ??= gl.getUniformLocation(P, n);
+  const buffer = d => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); };
+  buffer(new Float32Array([-.5, -.5, .5, -.5, -.5, .5, .5, .5])); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const S = 28, D = new Float32Array(N * S);
+  rose.words.forEach((w, i) => D.set([...w.a, ...w.b, ...w.u, ...w.n, ...info[w.id].uv, w.kind, w.tone, w.v, w.rim, w.group, w.delay, Math.random(), 0, ...w.flat, w.h * info[w.id].aspect, w.h], i * S));
+  buffer(D); let off = 0; [3, 3, 3, 3, 4, 4, 4, 4].forEach((n, i) => { gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, n, gl.FLOAT, false, S * 4, off); gl.vertexAttribDivisor(i + 1, 1); off += n * 4; });
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, atlas); gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
-  if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-  atlas.width = atlas.height = 0;
+  const aniso = gl.getExtension('EXT_texture_filter_anisotropic'); if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+  gl.enable(gl.DEPTH_TEST); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.clearColor(0, 0, 0, 1);
 
   // ---------- camera ----------
-  const FOV = 0.5, TAN = Math.tan(FOV / 2), HOME = { x: 0, y: -0.5, z: 0 };
-  let W, H, aspect, home, shiftY = 0, dpr = Math.min(devicePixelRatio || 1, 2), view, proj;
-  const cam = { yaw: -0.5, pitch: 0.36, zoom: 1, ...HOME };         // zoom: 1 = whole bouquet
-  function resize() {
-    W = canvas.clientWidth; H = canvas.clientHeight; aspect = W / H;
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    const top = $('title').getBoundingClientRect().bottom, bottom = H - $('foot').offsetHeight - 16, room = Math.max(0.35, (bottom - top) / H);
-    home = Math.max(4.05 / (2 * TAN * room), 3.3 / (2 * TAN * aspect)) + 0.6;
-    shiftY = 1 - (top + bottom) / H;
-  }
-  new ResizeObserver(resize).observe(canvas); resize();
-  const dist = () => home / cam.zoom;
-  function camera() {
-    const d = dist(), near = 0.08, far = 60, f = 1 / TAN, cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-    const r = [cy, sy * sp, -sy * cp, 0, cp, sp, sy, -cy * sp, cy * cp];
-    view = [r[0], r[1], r[2], 0, r[3], r[4], r[5], 0, r[6], r[7], r[8], 0, 0, 0, 0, 1];
-    for (let i = 0; i < 3; i++) view[12 + i] = -(view[i] * cam.x + view[4 + i] * cam.y + view[8 + i] * cam.z) - (i === 2 ? d : 0);
-    proj = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, -shiftY, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
-    return d;
-  }
-  const toView = p => [0, 1, 2].map(i => view[i] * p[0] + view[i + 4] * p[1] + view[i + 8] * p[2] + view[i + 12]);
-  const project = p => { const v = toView(p); return { x: (proj[0] * v[0] / -v[2] + 1) / 2 * W, y: (1 - (proj[5] * v[1] + proj[9] * v[2]) / -v[2]) / 2 * H, z: -v[2] }; };
-
-  // ---------- the gift opening, one GSAP timeline ----------
-  const s = { form: 0, morph: 0, grow: 0, bloom: 0, lid: 0, tip: 0, bow: 1, fold: 0, sink: 0, squash: 0, glow: 0, spark: 0, petals: 0 };
-  let opened = false, ready = false, clock = 0, focus = null;
-  gsap.ticker.lagSmoothing(200, 33);
-  gsap.from('#open', { y: 40, opacity: 0, duration: 0.9, delay: 0.4, ease: 'power3.out' });
-  gsap.fromTo('#title', { opacity: 0 }, { opacity: 1, duration: 1.2 });
-  const pulse = gsap.to('#open', { scale: 1.05, duration: 0.9, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: 1.6 });
-
-  const tl = gsap.timeline({ paused: true, onComplete: () => { ready = true; } })
-    .to('#open', { scale: 0.8, opacity: 0, duration: 0.35, ease: 'back.in(2)' }, 0)
-    .set('#open', { visibility: 'hidden' })
-    .to(s, { squash: 1, duration: 0.3, ease: 'power2.out' }, 0)
-    .to(s, { squash: 0, duration: 0.7, ease: 'elastic.out(1.1,.4)' }, 0.3)
-    .to(s, { bow: 0, duration: 0.55, ease: 'back.in(1.6)' }, 0.35)
-    .to(s, { lid: 1, duration: 1.5, ease: 'power2.in' }, 0.8)
-    .to(s, { tip: 1, duration: 1.5, ease: 'power1.in' }, 0.8)
-    .to('#title', { opacity: 0, duration: 0.4 }, 0.5)
-    .to('#title', { opacity: 1, duration: 1.2 }, 6.5)
-    .to(s, { glow: 1, duration: 0.9, ease: 'power2.out' }, 0.95)
-    .to(s, { spark: 1.4, duration: 1 }, 1)
-    .to(s, { form: 1, duration: 2.3, ease: 'power1.inOut' }, 1.15)
-    .to(s, { fold: 1, duration: 1.3, ease: 'bounce.out' }, 2.3)
-    .to(s, { glow: 0.35, duration: 2 }, 2.4)
-    .to(cam, { yaw: 0, duration: 4.2, ease: 'sine.inOut' }, 0)
-    .to(s, { sink: 1, duration: 1.4, ease: 'power2.in' }, 5)
-    .to(s, { morph: 1, duration: 3.4, ease: 'power1.inOut' }, 5)
-    .to(s, { grow: 1, duration: 2.3, ease: 'power3.out' }, 6)
-    .to(s, { bloom: 1, duration: 5, ease: 'power1.inOut' }, 6.7)
-    .to(cam, { yaw: 1.1, duration: 6.5, ease: 'sine.inOut' }, 5.2)
-    .to(s, { glow: 0, spark: 0.35, duration: 3 }, 7)
-    .set(s, { petals: 1 }, 8.5)
-    .fromTo('#card', { autoAlpha: 0, y: 70 }, { autoAlpha: 1, y: 0, duration: 1, ease: 'back.out(1.3)' }, 9.6)
-    .fromTo('#hint', { autoAlpha: 0 }, { autoAlpha: 1, duration: 1 }, 10.8);
-  function open() {
-    if (opened) return; opened = true; pulse.kill();
-    if (calm) tl.progress(1); else tl.play();
-  }
-  $('open').addEventListener('click', open);
-
-  // ---------- each rose has its own message ----------
-  const say = (text, near) => gsap.timeline()
-    .to('#words', { opacity: 0, y: -8, duration: 0.18, ease: 'power1.in' })
-    .add(() => { $('line').textContent = text; document.body.classList.toggle('near', near); $('back').tabIndex = near ? 0 : -1; })
-    .fromTo('#words', { y: 10 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out' });
-  const glide = (to, time) => gsap.to(cam, { ...to, duration: calm ? 0 : time, ease: 'power3.inOut', overwrite: true });
-  function visit(i) {
-    const r = g.roses[i]; focus = i; spin = 0;
-    let yaw = Math.atan2(-r.d[0], r.d[2]); yaw += Math.round((cam.yaw - yaw) / (2 * Math.PI)) * 2 * Math.PI;
-    if (Math.hypot(r.d[0], r.d[2]) < 0.1) yaw = cam.yaw;
-    const d = Math.max(r.r * 1.12 / (TAN * aspect), r.r * 2.5 / (2 * TAN * 0.62));
-    glide({ yaw, pitch: Math.min(1.12, Math.max(0.22, Math.asin(r.d[1]) + 0.06)), zoom: home / (d + 0.25), x: r.c[0], y: r.c[1], z: r.c[2] }, 1.5);
-    if (gift.roses.length) say(gift.roses[i % gift.roses.length], true);
-  }
-  function leave() {
-    if (focus === null && cam.zoom < 1.02) return;
-    if (focus !== null) say(gift.message, false);
-    focus = null; glide({ zoom: 1, pitch: 0.36, ...HOME }, 1.3);
-  }
-  $('back').addEventListener('click', leave);
-  addEventListener('keydown', e => { if (e.key === 'Escape') leave(); });
-
-  // ---------- touch ----------
-  const fingers = new Map(); let moved = 0, pinch = 0, spin = 0;
-  const gap = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-  const zoomTo = z => {
-    const most = focus === null ? home / 2.7 : home / 0.95;
-    cam.zoom = Math.min(most, Math.max(1, z));
+  const TAN = .25, s = { form: 0, bloom: 0, dim: 1, zoom: 1 }, group = new Float32Array(rose.groups * 2);
+  let W, H, dpr = Math.min(devicePixelRatio || 1, 2), dist, half, yaw = -.4, pitch = .74, spin = 0, clock = 0, view, proj;
+  const resize = () => {
+    W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    dist = Math.max(2.95 / (2 * TAN * W / H), 4.1 / (2 * TAN)); half = [dist * TAN * W / H, dist * TAN];
   };
-  canvas.addEventListener('pointerdown', e => {
-    canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (ready) { gsap.killTweensOf(cam); spin = 0; }
-    if (fingers.size === 1) moved = 0; else if (fingers.size === 2) { pinch = gap() / cam.zoom; moved = 99; }
-  });
+  new ResizeObserver(resize).observe(canvas); resize();
+  function camera() {
+    const f = 1 / TAN, a = Math.cos(yaw), b = Math.sin(yaw), c = Math.cos(pitch), d = Math.sin(pitch), z = dist / s.zoom, oy = .3;      // look a little below the flower
+    view = [a, b * d, -b * c, 0, 0, c, d, 0, b, -a * d, a * c, 0, 0, oy * c, oy * d - z, 1];
+    proj = [f * H / W, 0, 0, 0, 0, f, 0, 0, 0, 0, -1.01, -1, 0, 0, -.2, 0];
+  }
+  function draw() {
+    camera(); gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix4fv(U('uProj'), false, proj); gl.uniformMatrix4fv(U('uView'), false, view); gl.uniform2fv(U('uGroup'), group); gl.uniform2f(U('uHalf'), ...half);
+    const near = half.map(h => h * .55);
+    for (const [k, v] of Object.entries({ uTime: calm ? 0 : clock, uForm: s.form, uBloom: s.bloom, uDim: s.dim, uDist: dist, uBig: Math.min(near[0] * 1.02, near[1] * .66), uLift: 0 })) gl.uniform1f(U(k), v);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, N);
+  }
+
+  // ---------- the rose arrives and opens ----------
+  const FIRST = rose.heart, LAST = rose.groups - 1; let left, picked, busy = true, reading = null, ready = false;
+  const say = t => gsap.timeline().to(hint, { opacity: 0, duration: .25 }).add(() => { hint.textContent = t; }).to(hint, { opacity: 1, duration: .6 });
+  function start() {
+    group.fill(0); left = gift.petals.map((_, i) => FIRST + i); picked = 0; busy = true; ready = false;
+    return gsap.timeline().set(s, { form: 0, bloom: 0, dim: 1 })
+      .to(s, { form: 1, duration: 5.2 * T, ease: 'power1.inOut' }, 0)
+      .to(s, { bloom: 1, duration: 6.2 * T, ease: 'sine.inOut' }, 3.6 * T)
+      .add(() => { busy = false; ready = true; say('المسي ورقة باش تقرايها'); });
+  }
+  const intro = start();
+  gsap.from('h1', { opacity: 0, duration: 2 });
+
+  // ---------- picking ----------
+  const at = i => {                                // where a word is on the screen
+    const o = i * S + 3, a = D[o], b = D[o + 1], c = D[o + 2], v = [0, 1, 2].map(k => view[k] * a + view[k + 4] * b + view[k + 8] * c + view[k + 12]);
+    return [(proj[0] * v[0] / -v[2] + 1) / 2 * W, (1 - proj[5] * v[1] / -v[2]) / 2 * H, -v[2]];
+  };
+  function under(px, py) {
+    let best = null, near = 1e9, any = 1e9, closest = null;
+    for (let i = 0; i < N; i += 2) {
+      const g = D[i * S + 20]; if (g >= LAST) continue;
+      const free = left.includes(g), [X, Y, z] = at(i), d = Math.hypot(X - px, Y - py);
+      if (d < 13 && free && z < near) { near = z; best = g; }
+      if (d < any && (free || !left.length)) { any = d; closest = g; }
+    }
+    if (best !== null) return best;
+    return any < 90 ? (left.length ? closest : 'heart') : null;       // a tap on the middle takes the nearest petal
+  }
+  const state = Array.from({ length: rose.groups }, () => ({ p: 0, o: 0 }));
+  const sync = g => () => { group[g * 2] = state[g].p; group[g * 2 + 1] = state[g].o; };
+  function pick(g) {
+    busy = true; spin = 0; const last = g === 'heart';
+    $('text').textContent = last ? gift.last : gift.petals[g - FIRST]; $('from').textContent = last ? gift.from : '';
+    const tl = gsap.timeline({ onComplete: () => { reading = g; busy = false; } }).to(hint, { opacity: 0, duration: .3 }, 0).to('h1', { opacity: 0, duration: .5 }, 0).to(s, { dim: last ? .22 : .05, duration: 1.1 * T }, 0);
+    if (last) tl.to(s, { zoom: 1.35, duration: 1.6 * T, ease: 'sine.inOut' }, 0);
+    else { left = left.filter(x => x !== g); picked++; Object.assign(state[g], { p: 0, o: 0 }); tl.to(state[g], { p: 1, duration: 1.7 * T, ease: 'power2.inOut', onUpdate: sync(g) }, 0); }
+    tl.fromTo('#read', { autoAlpha: 0, scale: .92 }, { autoAlpha: 1, scale: 1, yPercent: -50, y: 0, duration: .9 * T, ease: 'power2.out' }, (last ? .8 : 1.15) * T);
+  }
+  function letGo() {
+    const g = reading, last = g === 'heart'; reading = null; busy = true;
+    const tl = gsap.timeline({ onComplete: () => { busy = last; if (!last) say(left.length ? 'المسي ورقة أخرى' : 'دابا المسي قلب الوردة'); } })
+      .to('#read', { autoAlpha: 0, duration: .45 * T }, 0).to(s, { dim: 1, zoom: 1, duration: 1.2 * T }, .15 * T).to('h1', { opacity: 1, duration: .8 }, .4 * T);
+    if (!last) tl.to(state[g], { o: 1, duration: 1.7 * T, ease: 'power1.in', onUpdate: sync(g) }, 0);
+    else tl.fromTo('#again', { autoAlpha: 0 }, { autoAlpha: 1, duration: .6 });
+  }
+  $('again').addEventListener('click', () => { gsap.to('#again', { autoAlpha: 0, duration: .3 }); start(); });
+
+  // drag turns the rose, a tap picks
+  const fingers = new Map(); let moved = 0, pinch = 0;
+  canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) { moved = 0; spin = 0; } else { moved = 99; pinch = 0; } });
   canvas.addEventListener('pointermove', e => {
     const f = fingers.get(e.pointerId); if (!f) return;
-    const dx = e.clientX - f.x, dy = e.clientY - f.y; f.x = e.clientX; f.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
-    if (!ready || moved < 6) return;
-    if (fingers.size === 2) zoomTo(gap() / pinch);
-    else if (fingers.size === 1) { const k = 0.007 / Math.sqrt(cam.zoom); cam.yaw += dx * k; spin = dx * k; cam.pitch = Math.min(1.25, Math.max(-0.05, cam.pitch + dy * k * 0.8)); }
+    const dx = e.clientX - f[0], dy = e.clientY - f[1]; f[0] = e.clientX; f[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+    if (reading !== null || moved < 7) return;
+    if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(d / pinch); pinch = d; return; }
+    yaw += dx * .008; spin = dx * .008; pitch = Math.min(1.3, Math.max(-.1, pitch + dy * .006));
   });
+  const zoom = k => { if (ready && !busy) s.zoom = Math.min(3.2, Math.max(1, s.zoom * k)); };
+  canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0015)); }, { passive: false });
   const lift = e => {
-    if (!fingers.delete(e.pointerId) || e.type !== 'pointerup' || moved > 8) return;
-    if (!opened) return open();
-    if (!ready) return;
-    camera();
-    const hit = g.roses.map((r, i) => ({ i, r, s: project(r.c), out: toView(r.c.map((v, k) => v + r.d[k]))[2] - toView(r.c)[2] }))
-      .filter(h => h.out > -0.35 && Math.hypot(h.s.x - e.offsetX, h.s.y - e.offsetY) < h.r.r * H / (2 * TAN * h.s.z) * 1.1).sort((a, b) => a.s.z - b.s.z)[0];
-    if (hit && hit.i !== focus) visit(hit.i); else if (!hit) leave();
+    if (!fingers.delete(e.pointerId) || e.type !== 'pointerup' || moved > 9 || busy) return;
+    if (reading !== null) return letGo();
+    const g = under(e.clientX, e.clientY); if (g !== null) pick(g);
   };
   canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
-  canvas.addEventListener('wheel', e => { e.preventDefault(); if (ready) { gsap.killTweensOf(cam); zoomTo(cam.zoom * Math.exp(-e.deltaY * 0.0015)); } }, { passive: false });
+  addEventListener('keydown', e => { if (busy || !['Enter', ' ', 'Escape'].includes(e.key) || e.target.tagName === 'BUTTON') return; if (reading !== null) letGo(); else if (e.key !== 'Escape') pick(left[0] ?? 'heart'); });
 
-  // ---------- drawing ----------
-  const mat = ({ x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1 }) => {      // T * Ry * Rx * Rz * S
-    const a = Math.cos(ry), b = Math.sin(ry), c = Math.cos(rx), d = Math.sin(rx), e = Math.cos(rz), f = Math.sin(rz);
-    return [(a * e + b * d * f) * sx, c * f * sx, (-b * e + a * d * f) * sx, 0, (-a * f + b * d * e) * sy, c * e * sy, (b * f + a * d * e) * sy, 0, b * c * sz, -d * sz, a * c * sz, 0, x, y, z, 1];
-  };
-  const solid = (p, m) => { meshP.m('uModel', m); gl.bindVertexArray(p.vao); gl.drawElements(gl.TRIANGLES, p.count, gl.UNSIGNED_INT, 0); };
-  const FALL = Array.from({ length: 16 }, () => Array.from({ length: 5 }, Math.random));
-  const spot = (at, size, tint, flat, add) => { spotP.f('uAt', ...at); spotP.f('uSize', ...size); spotP.f('uTint', ...tint); spotP.f('uFlat', flat); spotP.f('uAdd', add); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
-
-  function draw() {
-    const d = camera(), t = calm ? 0 : clock, half = [d * TAN * aspect, d * TAN], far = home * 1.5;
-    const base = -1.5 - s.sink * 7, bob = opened ? 0 : Math.sin(t * 1.6) * 0.03, sq = 1 - s.squash * 0.09, wide = 1 + s.squash * 0.045, showBox = s.sink < 1;
-    gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
-
-    const lights = (first, count, depth) => {      // instances are split by re-pointing, so bokeh stays behind and sparkles in front
-      lightP.use(); lightP.m('uProj', proj); lightP.f('uTime', t); lightP.f('uDist', depth); lightP.f('uSpark', s.spark * 0.6); lightP.f('uHalf', depth * TAN * aspect, depth * TAN);
-      gl.bindVertexArray(lightVAO); gl.bindBuffer(gl.ARRAY_BUFFER, lightVAO.data ??= gl.getVertexAttrib(1, gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING));
-      gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, first * 32); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, first * 32 + 16);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
-    };
-    lights(0, BOKEH, far);
-    spotP.use(); spotP.m('uProj', proj); spotP.m('uView', view); gl.bindVertexArray(quadVAO);
-    if (showBox) { spot([0, base - 0.1, 0], [2.2, 2.2], [0.05, 0, 0.01, 0.95], 1, 0); }
-    if (s.glow > 0) spot([0, -0.6, 0], [4.2, 4.2], [1, 0.55, 0.22, s.glow * 0.7], 0, 1);
-
-    gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    meshP.use(); meshP.m('uProj', proj); meshP.m('uView', view); meshP.f('uTime', t); meshP.f('uBloom', s.bloom); meshP.f('uGrow', s.grow);
-    if (showBox) {
-      meshP.f('uSolid', 1); meshP.f('uFlash', s.glow * 0.25);
-      solid(part.floor, mat({ y: base }));
-      for (let i = 0; i < 4; i++) {
-        const a = i * Math.PI / 2, h = B.HALF * wide;
-        solid(part.wall, mat({ x: Math.sin(a) * h, y: base + bob * 0, z: Math.cos(a) * h, ry: a, rx: s.fold * (Math.PI / 2 - 0.02), sx: wide, sy: sq }));
-      }
-      if (s.lid < 1) {
-        const lid = { y: base + B.TALL * sq + 0.05 + bob * 0.4 + s.lid * 9, x: s.lid * 1.2, rz: -s.tip * 1.5, rx: s.tip * 0.7 };
-        solid(part.lid, mat(lid));
-        if (s.bow > 0.01) solid(part.bow, mat({ ...lid, y: lid.y + 0.04, sx: s.bow * 0.86, sz: s.bow * 0.86, sy: s.bow * 0.86 * (1 + Math.sin(t * 2.2) * 0.015) }));
-      }
-    }
-    meshP.f('uFlash', 0);
-    if (s.petals) {
-      meshP.f('uSolid', 1);
-      FALL.forEach(([a, b, c, e, f], i) => {
-        const fall = (clock * (0.035 + 0.03 * b) + a) % 1, r = 1.7 + c * 1.5, q = f * 6.28 + clock * 0.12;
-        const grow = Math.min(1, fall * 8, (1 - fall) * 8);
-        solid(part.petal, mat({ x: Math.cos(q) * r + Math.sin(clock * 0.8 + i) * 0.2, y: 2.4 - fall * 5.4, z: Math.sin(q) * r, ry: clock * (0.4 + e) + i, rx: Math.sin(clock * (0.7 + b) + i) * 1.1, rz: Math.cos(clock * 0.9 + i) * 0.8, sx: grow, sy: grow, sz: grow }));
-      });
-    }
-    if (s.grow > 0.01) { meshP.f('uSolid', 0); gl.bindVertexArray(bouquet.vao); gl.drawElements(gl.TRIANGLES, bouquet.count, gl.UNSIGNED_INT, 0); }
-
-    gl.enable(gl.BLEND); gl.depthMask(false);
-    if (s.form > 0) {
-      wordP.use(); wordP.m('uProj', proj); wordP.m('uView', view); wordP.f('uTime', t); wordP.f('uBloom', s.bloom); wordP.f('uGrow', s.grow);
-      wordP.f('uForm', s.form); wordP.f('uMorph', s.morph); wordP.f('uDist', d - 1.3); wordP.f('uNameScale', Math.min(half[0] * 0.84, half[1] * 0.6)); wordP.f('uNameY', half[1] * 0.2); wordP.f('uPx', canvas.height / (2 * TAN));
-      wordP.f('uFrom', ...toView([0, -1.3, 0]));
-      gl.bindVertexArray(wordVAO); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.words.length);
-    }
-    if (cam.zoom < 1.6) { gl.disable(gl.DEPTH_TEST); lights(BOKEH, SPARKS, home * 0.75); }
-    gl.bindVertexArray(null);
-  }
-
-  // ---------- keep it smooth: if this phone falls behind, lower the resolution a little, never the motion ----------
+  // ---------- every frame ----------
   let slow = 0, frames = 0, paused = false;
-  function pace(ms) {
-    if (document.hidden || ms > 250) return;
-    frames++; if (ms > 21) slow++;
-    if (frames < 50) return;
-    if (slow > 20 && dpr > 1) { dpr = Math.max(1, dpr * 0.82); resize(); }
-    frames = slow = 0;
-  }
-  gsap.ticker.add((time, delta) => {
+  gsap.ticker.lagSmoothing(200, 33);
+  gsap.ticker.add((t, ms) => {
     if (paused) return;
-    const dt = Math.min(0.05, delta / 1000); clock += dt; pace(delta);
-    if (ready && !fingers.size && focus === null) { cam.yaw += spin * dt * 60 + (calm ? 0 : dt * 0.09 / cam.zoom); spin *= Math.exp(-dt * 3); }
+    const dt = Math.min(.05, ms / 1000); clock += dt;
+    if (!fingers.size) { yaw += spin * dt * 60 + (calm || reading !== null ? 0 : dt * .16); spin *= Math.exp(-dt * 3); }
     draw();
+    if (ms < 250 && !document.hidden) { frames++; if (ms > 21) slow++; if (frames > 50) { if (slow > 20 && dpr > 1) { dpr = Math.max(1, dpr * .82); resize(); } frames = slow = 0; } }   // a slow phone gets a softer picture, never a choppy one
   });
   canvas.addEventListener('webglcontextlost', () => location.reload());
-  document.fonts.ready.then(resize);
 
-  // For screenshots: gift.at(seconds) jumps to a moment of the opening and holds it.
-  window.gift = {
-    count: g.words.length, triangles: bouquet.count / 3, cam, visit, leave,
-    at(sec, o = {}) { paused = true; if (sec > 0) { opened = true; pulse.kill(); tl.pause(Math.min(sec, tl.duration()), false); ready = sec >= tl.duration(); } clock = sec + 5; Object.assign(cam, o); draw(); gl.finish(); }
-  };
-})();
+  window.rose = { count: N, pick, letGo, get left() { return left; }, at(sec, o = {}) { paused = true; intro.pause(Math.min(sec, intro.duration()), false); clock = sec; yaw = o.yaw ?? yaw; pitch = o.pitch ?? pitch; draw(); gl.finish(); }, go() { paused = false; } };
+})().catch(e => { console.error(e); document.getElementById('hint').textContent = 'وقع مشكل. عاودي حلي الصفحة.'; document.getElementById('hint').style.opacity = 1; });

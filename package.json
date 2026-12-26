@@ -1,7 +1,7 @@
 {
   "name": "fatna-bouquet",
   "version": "1.0.0",
-  "description": "A bouquet of roses that blooms out of tiny words",
+  "description": "A rose made of words. Pick a petal, read a sentence.",
   "main": "server.js",
   "private": true,
   "scripts": {

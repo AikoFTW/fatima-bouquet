@@ -1,20 +1,20 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<title>هدية إلى <%= g.name %></title>
+<title>وردة ل<%= g.name %></title>
 <%- include('partials/head') %>
-<meta property="og:title" content="هدية إلى <%= g.name %>">
-<meta property="og:description" content="افتحي هديتك">
-<meta property="og:image" content="<%= origin %>/img/preview.jpg">
+<meta property="og:title" content="وردة ل<%= g.name %>">
+<meta property="og:image" content="<%= origin %><%= asset('/img/preview.jpg') %>">
 </head>
 <body>
-<canvas id="scene" role="img" aria-label="هدية فيها باقة ورد إلى <%= g.name %>"></canvas>
-<h1 id="title">إلى <%= g.name %></h1>
-<%- include('partials/card') %>
-<script type="application/json" id="gift"><%- json(g) %></script>
-<script src="/vendor/gsap.min.js"></script>
-<script src="/js/geometry.js"></script>
-<script src="/js/shaders.js"></script>
-<script src="/js/main.js"></script>
+<canvas id="scene" role="img" aria-label="وردة مكتوبة بالكلمات ل<%= g.name %>"></canvas>
+<h1>ل<%= g.name %></h1>
+<div id="read" aria-live="polite"><p id="text"></p><p id="from"></p></div>
+<p id="hint"></p>
+<button type="button" id="again">عاودي من الأول</button>
+<script type="application/json" id="data"><%- json(g) %></script>
+<script src="<%= asset('/vendor/gsap.min.js') %>"></script>
+<script src="<%= asset('/js/rose.js') %>"></script>
+<script src="<%= asset('/js/main.js') %>"></script>
 </body>
 </html>

@@ -1,38 +1,32 @@
 'use strict';
-// Everything personal lives here. The short settings can also be set in .env.
+// Everything she reads is here. Change the words freely.
 const { env } = process;
-const text = (v, fallback, max) => (v === undefined ? fallback : String(v)).trim().slice(0, max);
-
-// One message per rose: she taps a rose and reads it.
-const roses = [
-  'أنت أجمل حاجة فحياتي',
-  'ضحكتك كتنور نهاري',
-  'توحشتك من أول دقيقة',
-  'عينيك أحلى من النجوم',
-  'كل نهار كنبغيك كتر',
-  'صوتك كيهدن قلبي',
-  'معاك كنحس براسي فداري',
-  'أنت وردتي اللي ما كتذبالش',
-  'البعد ما كينقصش من حبي ليك',
-  'كنحسب الأيام باش نشوفك',
-  'حنانك كيدفيني من بعيد',
-  'أنت ملكة قلبي',
-  'بلاصتك ديما فقلبي',
-  'أنت أحلى هدية فحياتي',
-  'أحلى أيامي هي اللي معاك',
-  'شكرا حيت أنت مراتي'
-];
 
 module.exports = {
   port: Number(env.PORT) || 3334,
   host: env.HOST || '0.0.0.0',
   gift: {
-    name: text(env.NAME, 'فاطنة', 24) || 'فاطنة',
-    from: text(env.FROM, 'آدم', 40),
-    message: text(env.MESSAGE, 'قلبي بقى معاك فالمغرب، وكل وردة هنا فيها حبي ليك.', 160),
-    // Woven into the petals together with her name.
-    words: text(env.WORDS, 'حبيبتي,كنبغيك,أحبك,روحي,قلبي,حياتي,عمري,نور عيني,قمري,وردتي,أميرتي,ملكتي,جميلتي,غزالتي,عسل,حنونة,زوينة,الغالية,ابتسامتك,ضحكتك الحلوة,أجمل عيون,أحلى زوجة,أنت سعادتي,توحشتك,قلبي معاك,معك دائما', 1200)
-      .split(',').map(w => w.trim().slice(0, 40)).filter(Boolean).slice(0, 40),
-    roses
+    name: 'فاطنة',
+    // The middle of the rose, the stem and the leaves are written with these.
+    words: ['حبيبتي', 'كنبغيك', 'أحبك', 'روحي', 'قلبي', 'حياتي', 'عمري', 'نور عيني', 'قمري', 'وردتي', 'أميرتي', 'ملكتي', 'جميلتي', 'غزالتي', 'حنونة', 'زوينة', 'الغالية', 'توحشتك'],
+    // Each outer petal is written with one of these. There are 13; adding or removing one adds or removes a petal.
+    petals: [
+      'شكرا ليك على أحلى رحلة، عمري ما غادي ننساها',
+      'كل نهار معاك فالمغرب كان أحلى من اللي قبلو',
+      'ضحكتك كتنور نهاري',
+      'أنت أجمل حاجة فحياتي',
+      'توحشتك من أول دقيقة',
+      'معاك كنحس براسي فداري',
+      'صوتك كيهدن قلبي',
+      'كل نهار كنبغيك كتر',
+      'البعد ما كينقصش من حبي ليك',
+      'حنانك كيدفيني من بعيد',
+      'كنحسب الأيام باش نشوفك',
+      'أنت ملكة قلبي',
+      'بلاصتك ديما فقلبي'
+    ],
+    // Inside the heart of the rose, after the last petal.
+    last: 'قلبي بقى معاك فالمغرب. شكرا على أحلى رحلة. كنبغيك يا فاطنة.',
+    from: 'آدم'
   }
 };
