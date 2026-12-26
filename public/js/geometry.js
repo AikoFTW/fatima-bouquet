@@ -70,8 +70,9 @@ const Geometry = (() => {
         const mid = min(v + step / 2, 0.98);
         let s = -0.985 + rnd() * 0.05;
         for (let k = 0; k < 200; k++) {
-          const id = pick(), ds = len(sub(fb(s + e, mid), fb(s, mid))) / e || 1;
-          const w = size * wordInfo[id].aspect / ds;
+          const ds = len(sub(fb(s + e, mid), fb(s, mid))) / e || 1;
+          let id = pick(), w = size * wordInfo[id].aspect / ds;
+          if (s + w > 1.0) { id = 0; w = size * wordInfo[0].aspect / ds; }   // no room for a phrase: use her name
           if (s + w > 1.0) break;
           const c = s + w / 2, b = fb(c, mid);
           const u = norm(sub(fb(c + e, mid), fb(c - e, mid)));

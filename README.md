@@ -1,4 +1,4 @@
-# Fatima's bouquet
+# Fatna's bouquet
 
 A 3D bouquet of roses where every petal, leaf and ribbon is woven out of tiny words. The words drift in, spell her name in English and Arabic, then fly together and bloom.
 
@@ -25,11 +25,11 @@ npm start               # http://localhost:3334
 |---|---|---|
 | `PORT` | `3334` | Port to listen on |
 | `HOST` | `0.0.0.0` | Use `127.0.0.1` behind a reverse proxy |
-| `NAME` | `Fatima` | The main word the roses are made of |
-| `NAME_ALT` | `فاطمة` | The same name in another script |
+| `NAME` | `Fatna` | The main word the roses are made of |
+| `NAME_ALT` | `فاطنة` | The same name in another script |
 | `FROM` | `Adam` | Signature under the message |
-| `MESSAGE` | `Look closely. Every petal is you.` | |
-| `WORDS` | `حبيبتي,كنبغيك,my love,habibti,forever` | Extra words, separated by commas |
+| `MESSAGE` | `My heart stayed in Morocco with you. Look closely, every petal is you.` | |
+| `WORDS` | `حبيبتي,كنبغيك,توحشتك,قلبي معاك,my love,habibti,I miss you,Morocco,my heart stayed with you,until I see you again` | Extra words, separated by commas |
 | `COLOR` | `red` | `red`, `pink`, `white` or `peach` |
 
 ## How it's put together

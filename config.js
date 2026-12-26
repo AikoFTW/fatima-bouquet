@@ -8,12 +8,12 @@ module.exports = {
   port: Number(env.PORT) || 3334,
   host: env.HOST || '0.0.0.0',
   bouquet: {
-    name: text(env.NAME, 'Fatima', 24) || 'Fatima',
-    nameAlt: text(env.NAME_ALT, 'فاطمة', 24),
+    name: text(env.NAME, 'Fatna', 24) || 'Fatna',
+    nameAlt: text(env.NAME_ALT, 'فاطنة', 24),
     from: text(env.FROM, 'Adam', 40),
-    message: text(env.MESSAGE, 'Look closely. Every petal is you.', 160),
-    words: text(env.WORDS, 'حبيبتي,كنبغيك,my love,habibti,forever', 400)
-      .split(',').map(w => w.trim().slice(0, 24)).filter(Boolean).slice(0, 20),
+    message: text(env.MESSAGE, 'My heart stayed in Morocco with you. Look closely, every petal is you.', 160),
+    words: text(env.WORDS, 'حبيبتي,كنبغيك,توحشتك,قلبي معاك,my love,habibti,I miss you,Morocco,my heart stayed with you,until I see you again', 600)
+      .split(',').map(w => w.trim().slice(0, 40)).filter(Boolean).slice(0, 20),
     color: COLORS.includes(env.COLOR) ? env.COLOR : 'red'
   },
   colors: COLORS

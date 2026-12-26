@@ -65,7 +65,10 @@
   }
 
   const g = Geometry.build(words, info);
-  const points = namePoints(g.words.length);
+  // Long phrases would stick out of the letters, so only short words spell the name.
+  const fits = w => info[w.id].aspect <= Math.max(info[0].aspect, info[1].aspect) * 1.2;
+  const slots = namePoints(g.words.filter(fits).length); let slot = 0;
+  const points = g.words.map(w => fits(w) ? slots[slot++] : [...slots[slot % slots.length].slice(0, 2), 0]);
 
   // ---------- buffers ----------
   const program = (v, f) => {
@@ -145,10 +148,11 @@
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     const oy = 0.42 * (1 - 0.55 * Math.min(1, (zoom - 1) / 1.5)) ;   // look higher, at the roses, when zoomed in
     view = [cy, sy * sp, -sy * cp, 0, 0, cp, sp, 0, sy, -cy * sp, cy * cp, 0, 0, oy * cp, oy * sp - d, 1];
-    if (zoom > 1) view[13] -= (zoom - 1) * 0.22;
+    if (zoom > 1) view[13] -= Math.min(2, zoom - 1) * 0.22;
     proj = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, -shiftY / zoom, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
     return d;
   }
+  const closest = () => dist / 2.35;       // near enough to read a single petal
   const project = p => {
     const v = [0, 1, 2].map(i => view[i] * p[0] + view[i + 4] * p[1] + view[i + 8] * p[2] + view[i + 12]);
     return { x: (proj[0] * v[0] / -v[2] + 1) / 2 * W, y: (1 - (proj[5] * v[1] + proj[9] * v[2]) / -v[2]) / 2 * H, z: -v[2] };
@@ -164,7 +168,7 @@
   canvas.addEventListener('pointermove', e => {
     const f = fingers.get(e.pointerId); if (!f) return;
     const dx = e.clientX - f.x, dy = e.clientY - f.y; f.x = e.clientX; f.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
-    if (fingers.size === 2) zoomTo = Math.min(5, Math.max(1, gap() / pinch));
+    if (fingers.size === 2) zoomTo = Math.min(closest(), Math.max(1, gap() / pinch));
     else if (fingers.size === 1) { yaw += dx * 0.007 / zoom; spin = dx * 0.007 / zoom; pitch = Math.min(1.25, Math.max(-0.1, pitch + dy * 0.005 / zoom)); }
   });
   const lift = e => {
@@ -176,7 +180,7 @@
     if (hit) { bursts.unshift({ c: hit.r.c, t: clock }); bursts.length = Math.min(4, bursts.length); }
   };
   canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
-  canvas.addEventListener('wheel', e => { e.preventDefault(); zoomTo = Math.min(5, Math.max(1, zoomTo * Math.exp(-e.deltaY * 0.0015))); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); zoomTo = Math.min(closest(), Math.max(1, zoomTo * Math.exp(-e.deltaY * 0.0015))); }, { passive: false });
 
   // ---------- timeline: scattered words -> her name -> bouquet ----------
   let clock = 0, form = calm ? 1 : 0, P = calm ? 1 : 0, goal = 1, wait = calm ? 0 : 3.6;

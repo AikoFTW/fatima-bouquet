@@ -32,7 +32,7 @@ void main() {
     p = vec3((aOpen.x * 2. - 1.) * uHalf.x * 1.15 + sin(uTime * .5 + r * 20.) * .15, (1. - 2.2 * fall + .1) * uHalf.y, -uDist + (aOpen.y - .35) * 3.2);
     float t = uTime * (.3 + r2 * .5) + r * 30.;
     u = normalize(vec3(cos(t) , sin(t * .7) * .5, sin(t) * .7)); n = normalize(cross(u, vec3(.2 * sin(t), 1., .1)));
-    alpha = .7 * ease(.5, 1., uForm) * ease(0., .12, fall) * (1. - ease(.85, 1., fall));
+    alpha = .7 * ease(3., 7., uDist) * ease(.5, 1., uForm) * ease(0., .12, fall) * (1. - ease(.85, 1., fall));
   } else {
     float m = ease(r * .55, r * .55 + .45, uMorph), b = ease(aLook.w * .75, aLook.w * .75 + .42, uBloom);
     vec3 w = mix(aBud, aOpen, b);
